@@ -1,0 +1,43 @@
+name: Update feed
+
+on:
+  schedule:
+    - cron: "43 */3 * * *"   # every 3 hours (UTC)
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [feed.py, .github/workflows/feed.yml]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: feed
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+      - run: pip install requests beautifulsoup4
+      - run: python feed.py
+      - name: Save the feed when it changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/feed.xml
+          git diff --cached --quiet || (git commit -m "Update feed" && git push)
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: public
+      - id: deploy
+        uses: actions/deploy-pages@v5
